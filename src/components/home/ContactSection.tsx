@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Send, CheckCircle2, MessageSquare, RefreshCcw } from "lucide-react";
 import { generateWhatsAppLink, type ProjectInquiryData } from "@/lib/whatsapp";
@@ -36,9 +36,16 @@ export default function ContactSection() {
   });
 
   const [errors, setErrors] = useState<Partial<Record<keyof ProjectInquiryData, string>>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [honeypot, setHoneypot] = useState("");
+  const formLoadedAt = useRef<number>(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [whatsAppLink, setWhatsAppLink] = useState("");
+
+  useEffect(() => {
+    formLoadedAt.current = Date.now();
+  }, []);
 
   const validate = () => {
     const errs: Partial<Record<keyof ProjectInquiryData, string>> = {};
@@ -70,18 +77,38 @@ export default function ContactSection() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting || isSuccess) return;
+    setSubmitError(null);
     if (!validate()) return;
 
     setIsSubmitting(true);
 
     try {
-      await fetch("/api/enquiries", {
+      const res = await fetch("/api/enquiries", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          ...formData,
+          website: honeypot,
+          formLoadedAt: formLoadedAt.current,
+        }),
       });
+
+      if (!res.ok && res.status !== 409) {
+        const data = await res.json().catch(() => ({}));
+        setSubmitError(
+          typeof data?.error === "string"
+            ? data.error
+            : "Could not submit your request. Please try again."
+        );
+        setIsSubmitting(false);
+        return;
+      }
     } catch (err) {
       console.warn("Could not record enquiry in backend:", err);
+      setSubmitError("Network error while submitting. Please try again.");
+      setIsSubmitting(false);
+      return;
     }
 
     const link = generateWhatsAppLink(formData);
@@ -101,6 +128,9 @@ export default function ContactSection() {
       description: "",
     });
     setErrors({});
+    setSubmitError(null);
+    setHoneypot("");
+    formLoadedAt.current = Date.now();
     setIsSuccess(false);
   };
 
@@ -214,6 +244,17 @@ export default function ContactSection() {
                     exit={{ opacity: 0 }}
                     className="space-y-7"
                   >
+                    {/* Hidden spam honeypot field (invisible to human visitors) */}
+                    <input
+                      type="text"
+                      name="website"
+                      value={honeypot}
+                      onChange={(e) => setHoneypot(e.target.value)}
+                      tabIndex={-1}
+                      autoComplete="off"
+                      aria-hidden="true"
+                      className="hidden"
+                    />
                     {/* Row 1: Name & Company */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                       <div className="space-y-2">
@@ -361,6 +402,10 @@ export default function ContactSection() {
                         <p className="text-xs text-[#d95f2b] font-mono">{errors.description}</p>
                       )}
                     </div>
+
+                    {submitError && (
+                      <p className="text-xs text-[#d95f2b] font-mono">{submitError}</p>
+                    )}
 
                     {/* Submit Button */}
                     <button

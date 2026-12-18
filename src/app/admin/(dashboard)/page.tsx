@@ -318,30 +318,38 @@ export default async function AdminDashboardPage() {
                         {enq.name}
                         {enq.company && <span className="text-zinc-500 font-normal"> ({enq.company})</span>}
                       </span>
-                      <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase ${
-                          enq.status === "new"
-                            ? "bg-rose-950/40 text-rose-300 border border-rose-500/20"
-                            : "bg-white/5 text-zinc-400 border border-white/10"
-                        }`}
-                      >
-                        {enq.status}
-                      </span>
-                    </div>
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase ${
+                            enq.status === "new"
+                              ? "bg-rose-950/40 text-rose-300 border border-rose-500/20"
+                              : "bg-white/5 text-zinc-400 border border-white/10"
+                          }`}
+                        >
+                          {enq.status.replace("_", " ")}
+                        </span>
+                      </div>
 
-                    <p className="text-xs text-zinc-400 line-clamp-1 font-mono">
-                      {enq.service} • {enq.budget}
-                    </p>
+                      <p className="text-xs text-zinc-400 line-clamp-1 font-mono">
+                        {enq.service} • {enq.budget}
+                      </p>
 
-                    <div className="flex items-center justify-between pt-1 text-[10px] font-mono text-zinc-500">
-                      <span>{enq.email}</span>
-                      <Link
-                        href="/admin/enquiries"
-                        className="text-cyan-400 hover:text-cyan-300 transition-colors"
-                      >
-                        Details →
-                      </Link>
-                    </div>
+                      <div className="flex items-center justify-between pt-1 text-[10px] font-mono text-zinc-500">
+                        <span>
+                          {enq.email} •{" "}
+                          {new Date(enq.createdAt).toLocaleDateString(undefined, {
+                            month: "short",
+                            day: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </span>
+                        <Link
+                          href="/admin/enquiries"
+                          className="text-cyan-400 hover:text-cyan-300 transition-colors"
+                        >
+                          Details →
+                        </Link>
+                      </div>
                   </div>
                 ))}
               </div>

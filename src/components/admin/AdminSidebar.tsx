@@ -1,21 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { 
-  LayoutDashboard, 
-  FolderKanban, 
-  PlusCircle, 
-  Image as ImageIcon, 
-  MessageSquare, 
-  ExternalLink, 
-  LogOut, 
-  Menu, 
+import {
+  LayoutDashboard,
+  FolderKanban,
+  PlusCircle,
+  Image as ImageIcon,
+  MessageSquare,
+  ExternalLink,
+  LogOut,
+  Menu,
   X,
-  ShieldCheck,
-  Film
 } from "lucide-react";
 
 const NAV_ITEMS = [
@@ -26,11 +24,43 @@ const NAV_ITEMS = [
   { name: "Client Enquiries", href: "/admin/enquiries", icon: MessageSquare },
 ];
 
-export default function AdminSidebar() {
+interface AdminSidebarProps {
+  initialUnreadCount?: number;
+}
+
+export default function AdminSidebar({ initialUnreadCount = 0 }: AdminSidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(initialUnreadCount);
+
+  useEffect(() => {
+    const handleUpdate = (event: Event) => {
+      const custom = event as CustomEvent<{ unreadCount?: number }>;
+      if (typeof custom.detail?.unreadCount === "number") {
+        setUnreadCount(custom.detail.unreadCount);
+      }
+    };
+
+    window.addEventListener("nexora:enquiries-updated", handleUpdate);
+    return () => window.removeEventListener("nexora:enquiries-updated", handleUpdate);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/enquiries")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data && typeof data.unreadCount === "number") {
+          setUnreadCount(data.unreadCount);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
 
   const handleLogout = async () => {
     setLoggingOut(true);
@@ -75,19 +105,35 @@ export default function AdminSidebar() {
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = pathname === item.href;
+            const isEnquiriesItem = item.href === "/admin/enquiries";
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 onClick={() => setMobileOpen(false)}
-                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-mono tracking-wider transition-all duration-200 ${
+                className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-mono tracking-wider transition-all duration-200 ${
                   isActive
                     ? "bg-white text-black font-bold shadow-md shadow-white/5"
                     : "text-zinc-400 hover:text-white hover:bg-white/5"
                 }`}
               >
-                <Icon className={`w-4 h-4 ${isActive ? "text-black" : "text-zinc-400"}`} />
-                <span>{item.name}</span>
+                <span className="flex items-center gap-3">
+                  <Icon className={`w-4 h-4 ${isActive ? "text-black" : "text-zinc-400"}`} />
+                  <span>{item.name}</span>
+                </span>
+
+                {isEnquiriesItem && unreadCount > 0 && (
+                  <span
+                    aria-label={`${unreadCount} unread enquiries`}
+                    className={`min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold flex items-center justify-center ${
+                      isActive
+                        ? "bg-rose-600 text-white"
+                        : "bg-rose-500/20 text-rose-300 border border-rose-500/40"
+                    }`}
+                  >
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
               </Link>
             );
           })}
@@ -140,6 +186,11 @@ export default function AdminSidebar() {
           <span className="font-extrabold tracking-widest text-white text-xs">
             NEXORA // ADMIN
           </span>
+          {unreadCount > 0 && (
+            <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[10px] font-mono font-bold">
+              {unreadCount} new
+            </span>
+          )}
         </Link>
 
         <button

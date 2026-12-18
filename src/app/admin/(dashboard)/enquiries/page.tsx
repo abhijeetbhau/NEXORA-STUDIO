@@ -1,24 +1,76 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   MessageSquare,
   Search,
-  Filter,
   RefreshCw,
   Phone,
   Mail,
   Building,
   Calendar,
-  CheckCircle,
-  Clock,
-  Archive,
   Trash2,
-  ExternalLink,
   MessageCircle,
-  AlertCircle
+  AlertCircle,
+  Eye,
+  X,
+  Clock,
+  Save,
 } from "lucide-react";
-import type { ClientEnquiry, EnquiryStatus } from "@/lib/enquiries-store";
+import {
+  ENQUIRY_STATUS_OPTIONS,
+  type ClientEnquiry,
+  type EnquiryStatus,
+} from "@/lib/enquiry-types";
+
+const STATUS_BADGE_MAP: Record<string, { label: string; classes: string }> = {
+  new: {
+    label: "New",
+    classes: "border-blue-500/30 bg-blue-500/15 text-blue-300",
+  },
+  contacted: {
+    label: "Contacted",
+    classes: "border-cyan-500/30 bg-cyan-500/15 text-cyan-300",
+  },
+  in_discussion: {
+    label: "In Discussion",
+    classes: "border-amber-500/30 bg-amber-500/15 text-amber-300",
+  },
+  converted: {
+    label: "Converted",
+    classes: "border-emerald-500/30 bg-emerald-500/15 text-emerald-300",
+  },
+  rejected: {
+    label: "Rejected",
+    classes: "border-rose-500/30 bg-rose-500/15 text-rose-300",
+  },
+  // Legacy fallback styles
+  read: {
+    label: "Contacted",
+    classes: "border-cyan-500/30 bg-cyan-500/15 text-cyan-300",
+  },
+  in_progress: {
+    label: "In Discussion",
+    classes: "border-amber-500/30 bg-amber-500/15 text-amber-300",
+  },
+  archived: {
+    label: "Rejected",
+    classes: "border-white/15 bg-white/5 text-neutral-400",
+  },
+};
+
+function formatDateTime(iso?: string): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 
 export default function AdminEnquiriesPage() {
   const [enquiries, setEnquiries] = useState<ClientEnquiry[]>([]);
@@ -29,8 +81,10 @@ export default function AdminEnquiriesPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
 
-  // Selected enquiry modal / detail view
+  // Selected enquiry detail modal
   const [selectedEnquiry, setSelectedEnquiry] = useState<ClientEnquiry | null>(null);
+  const [notesDraft, setNotesDraft] = useState("");
+  const [savingNotes, setSavingNotes] = useState(false);
 
   // Status updating state
   const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -38,24 +92,60 @@ export default function AdminEnquiriesPage() {
   // Delete modal
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const fetchEnquiries = async () => {
+  const syncSidebarUnread = (list: ClientEnquiry[]) => {
+    const unreadCount = list.filter((e) => e.status === "new").length;
+    window.dispatchEvent(
+      new CustomEvent("nexora:enquiries-updated", { detail: { unreadCount } })
+    );
+  };
+
+  const fetchEnquiries = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const res = await fetch("/api/enquiries");
       if (!res.ok) throw new Error("Failed to load enquiries");
       const data = await res.json();
-      setEnquiries(data.enquiries || []);
-    } catch (err: any) {
-      setError(err.message || "Error fetching enquiries");
+      const list: ClientEnquiry[] = data.enquiries || [];
+      setEnquiries(list);
+      syncSidebarUnread(list);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Error fetching enquiries");
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchEnquiries();
+    let active = true;
+    fetch("/api/enquiries")
+      .then((res) => {
+        if (!res.ok) throw new Error("Failed to load enquiries");
+        return res.json();
+      })
+      .then((data) => {
+        if (!active) return;
+        const list: ClientEnquiry[] = data.enquiries || [];
+        setEnquiries(list);
+        syncSidebarUnread(list);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setError(err instanceof Error ? err.message : "Error fetching enquiries");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
+
+  const openDetails = (enquiry: ClientEnquiry) => {
+    setSelectedEnquiry(enquiry);
+    setNotesDraft(enquiry.adminNotes || "");
+  };
 
   const handleStatusChange = async (id: string, newStatus: EnquiryStatus) => {
     setUpdatingId(id);
@@ -67,20 +157,61 @@ export default function AdminEnquiriesPage() {
       });
 
       if (!res.ok) {
-        throw new Error("Failed to update status");
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Failed to update status");
       }
 
-      setEnquiries((prev) =>
-        prev.map((item) => (item.id === id ? { ...item, status: newStatus } : item))
-      );
+      const nowIso = new Date().toISOString();
+      setEnquiries((prev) => {
+        const next = prev.map((item) =>
+          item.id === id ? { ...item, status: newStatus, updatedAt: nowIso } : item
+        );
+        syncSidebarUnread(next);
+        return next;
+      });
 
       if (selectedEnquiry && selectedEnquiry.id === id) {
-        setSelectedEnquiry((prev) => (prev ? { ...prev, status: newStatus } : null));
+        setSelectedEnquiry((prev) =>
+          prev ? { ...prev, status: newStatus, updatedAt: nowIso } : null
+        );
       }
-    } catch (err: any) {
-      alert(err.message || "Status update failed");
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "Status update failed");
     } finally {
       setUpdatingId(null);
+    }
+  };
+
+  const handleSaveNotes = async () => {
+    if (!selectedEnquiry) return;
+    setSavingNotes(true);
+    try {
+      const res = await fetch(`/api/enquiries/${selectedEnquiry.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ adminNotes: notesDraft }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Failed to save notes");
+      }
+
+      const nowIso = new Date().toISOString();
+      setEnquiries((prev) =>
+        prev.map((item) =>
+          item.id === selectedEnquiry.id
+            ? { ...item, adminNotes: notesDraft, updatedAt: nowIso }
+            : item
+        )
+      );
+      setSelectedEnquiry((prev) =>
+        prev ? { ...prev, adminNotes: notesDraft, updatedAt: nowIso } : null
+      );
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "Failed to save notes");
+    } finally {
+      setSavingNotes(false);
     }
   };
 
@@ -92,15 +223,18 @@ export default function AdminEnquiriesPage() {
 
       if (!res.ok) throw new Error("Failed to delete enquiry");
 
-      setEnquiries((prev) => prev.filter((item) => item.id !== id));
+      setEnquiries((prev) => {
+        const next = prev.filter((item) => item.id !== id);
+        syncSidebarUnread(next);
+        return next;
+      });
       if (selectedEnquiry?.id === id) setSelectedEnquiry(null);
       setDeletingId(null);
-    } catch (err: any) {
-      alert(err.message || "Failed to delete enquiry");
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "Failed to delete enquiry");
     }
   };
 
-  // WhatsApp helper
   const getWhatsAppLink = (enquiry: ClientEnquiry) => {
     const cleanPhone = enquiry.phone.replace(/[^0-9]/g, "");
     const formattedPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
@@ -110,17 +244,28 @@ export default function AdminEnquiriesPage() {
     return `https://wa.me/${formattedPhone}?text=${msg}`;
   };
 
-  // Filter enquiries
+  const unreadCount = enquiries.filter((item) => item.status === "new").length;
+
   const filtered = enquiries.filter((item) => {
     if (statusFilter !== "all" && item.status !== statusFilter) return false;
     if (search.trim()) {
       const q = search.toLowerCase();
       const matchName = item.name.toLowerCase().includes(q);
+      const matchCompany = (item.company || "").toLowerCase().includes(q);
       const matchEmail = item.email.toLowerCase().includes(q);
       const matchPhone = item.phone.toLowerCase().includes(q);
       const matchService = item.service.toLowerCase().includes(q);
+      const matchBudget = item.budget.toLowerCase().includes(q);
       const matchDesc = item.description.toLowerCase().includes(q);
-      if (!matchName && !matchEmail && !matchPhone && !matchService && !matchDesc) {
+      if (
+        !matchName &&
+        !matchCompany &&
+        !matchEmail &&
+        !matchPhone &&
+        !matchService &&
+        !matchBudget &&
+        !matchDesc
+      ) {
         return false;
       }
     }
@@ -128,18 +273,14 @@ export default function AdminEnquiriesPage() {
   });
 
   const getStatusBadge = (status: EnquiryStatus) => {
-    switch (status) {
-      case "new":
-        return <span className="rounded-md border border-blue-500/30 bg-blue-500/10 px-2 py-0.5 text-xs font-semibold text-blue-400">New</span>;
-      case "read":
-        return <span className="rounded-md border border-neutral-500/30 bg-neutral-500/10 px-2 py-0.5 text-xs font-semibold text-neutral-300">Read</span>;
-      case "in_progress":
-        return <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-xs font-semibold text-amber-400">In Progress</span>;
-      case "converted":
-        return <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-400">Converted</span>;
-      case "archived":
-        return <span className="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-xs font-semibold text-neutral-500">Archived</span>;
-    }
+    const config = STATUS_BADGE_MAP[status] || STATUS_BADGE_MAP.new;
+    return (
+      <span
+        className={`rounded-md border px-2 py-0.5 text-xs font-semibold ${config.classes}`}
+      >
+        {config.label}
+      </span>
+    );
   };
 
   return (
@@ -147,11 +288,19 @@ export default function AdminEnquiriesPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-white/10 pb-5">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
-            Client Enquiries
-          </h1>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
+              Client Enquiries
+            </h1>
+            {unreadCount > 0 && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/40 bg-rose-500/15 px-3 py-1 text-xs font-mono font-bold text-rose-300">
+                <span className="w-2 h-2 rounded-full bg-rose-400 animate-pulse" />
+                {unreadCount} Unread
+              </span>
+            )}
+          </div>
           <p className="mt-1 text-sm text-neutral-400">
-            View customer enquiries received from the NEXORA STUDIO website contact form.
+            View, manage statuses, and respond to enquiries submitted through the NEXORA STUDIO website.
           </p>
         </div>
 
@@ -165,12 +314,12 @@ export default function AdminEnquiriesPage() {
       </div>
 
       {/* Filter / Search Bar */}
-      <div className="flex flex-col gap-4 rounded-2xl border border-white/5 bg-[#0a0a0a] p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 rounded-2xl border border-white/5 bg-[#0a0a0a] p-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="relative flex-1">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-500" />
           <input
             type="text"
-            placeholder="Search by customer name, email, phone, or service..."
+            placeholder="Search by client name, company, email, phone, service, or budget..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full rounded-xl border border-white/10 bg-[#121212] pl-10 pr-4 py-2 text-sm text-white placeholder-neutral-500 focus:border-white/30 focus:outline-none"
@@ -178,21 +327,40 @@ export default function AdminEnquiriesPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          {["all", "new", "in_progress", "converted", "archived"].map((st) => (
-            <button
-              key={st}
-              onClick={() => setStatusFilter(st)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium capitalize transition-colors ${
-                statusFilter === st
-                  ? "bg-white text-black font-semibold"
-                  : "bg-white/5 text-neutral-400 hover:text-white"
-              }`}
-            >
-              {st === "all" ? "All" : st.replace("_", " ")}
-            </button>
-          ))}
+          <button
+            onClick={() => setStatusFilter("all")}
+            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+              statusFilter === "all"
+                ? "bg-white text-black font-semibold"
+                : "bg-white/5 text-neutral-400 hover:text-white"
+            }`}
+          >
+            All ({enquiries.length})
+          </button>
+          {ENQUIRY_STATUS_OPTIONS.map((opt) => {
+            const count = enquiries.filter((e) => e.status === opt.value).length;
+            return (
+              <button
+                key={opt.value}
+                onClick={() => setStatusFilter(opt.value)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                  statusFilter === opt.value
+                    ? "bg-white text-black font-semibold"
+                    : "bg-white/5 text-neutral-400 hover:text-white"
+                }`}
+              >
+                {opt.label} ({count})
+              </button>
+            );
+          })}
         </div>
       </div>
+
+      {error && (
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-300">
+          {error}
+        </div>
+      )}
 
       {/* Main Content Area */}
       {loading ? (
@@ -207,7 +375,7 @@ export default function AdminEnquiriesPage() {
           <h3 className="text-base font-semibold text-white">No enquiries found</h3>
           <p className="mt-1 text-sm text-neutral-400">
             {search || statusFilter !== "all"
-              ? "No enquiries match your search criteria."
+              ? "No enquiries match your search or status filter."
               : "Client submissions through the contact form will appear here in real time."}
           </p>
         </div>
@@ -218,14 +386,20 @@ export default function AdminEnquiriesPage() {
               key={enquiry.id}
               className={`group rounded-2xl border transition-all ${
                 enquiry.status === "new"
-                  ? "border-blue-500/30 bg-[#0c0e14]"
+                  ? "border-blue-500/35 bg-[#0c0f18]"
                   : "border-white/10 bg-[#0c0c0c] hover:border-white/20"
               } p-5`}
             >
               <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                 {/* Left: Info */}
-                <div className="space-y-2 flex-1">
+                <div className="space-y-2.5 flex-1">
                   <div className="flex flex-wrap items-center gap-2.5">
+                    {enquiry.status === "new" && (
+                      <span
+                        className="w-2 h-2 rounded-full bg-blue-400 shrink-0"
+                        title="Unread inquiry"
+                      />
+                    )}
                     <h3 className="text-base font-bold text-white">{enquiry.name}</h3>
                     {enquiry.company && (
                       <span className="flex items-center gap-1 text-xs text-neutral-400">
@@ -249,7 +423,7 @@ export default function AdminEnquiriesPage() {
                     {enquiry.description}
                   </p>
 
-                  {/* Contact details row */}
+                  {/* Contact details & timestamps row */}
                   <div className="flex flex-wrap items-center gap-4 text-xs text-neutral-400 pt-1">
                     <a
                       href={`mailto:${enquiry.email}`}
@@ -265,40 +439,52 @@ export default function AdminEnquiriesPage() {
                       <Phone className="h-3.5 w-3.5 text-neutral-500" />
                       {enquiry.phone}
                     </a>
-                    <span className="flex items-center gap-1.5 text-neutral-500">
-                      <Calendar className="h-3.5 w-3.5" />
-                      {new Date(enquiry.createdAt).toLocaleString(undefined, {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
+                    <span className="flex items-center gap-1.5 text-neutral-400">
+                      <Calendar className="h-3.5 w-3.5 text-neutral-500" />
+                      Submitted: {formatDateTime(enquiry.createdAt)}
                     </span>
+                    {enquiry.updatedAt && enquiry.updatedAt !== enquiry.createdAt && (
+                      <span className="flex items-center gap-1.5 text-neutral-500">
+                        <Clock className="h-3.5 w-3.5" />
+                        Updated: {formatDateTime(enquiry.updatedAt)}
+                      </span>
+                    )}
                   </div>
                 </div>
 
                 {/* Right: Quick actions & Status controller */}
-                <div className="flex flex-row lg:flex-col items-end justify-between gap-3 border-t lg:border-t-0 border-white/10 pt-3 lg:pt-0">
+                <div className="flex flex-row flex-wrap lg:flex-col items-center lg:items-end justify-between gap-3 border-t lg:border-t-0 border-white/10 pt-3 lg:pt-0 shrink-0">
                   {/* Status Dropdown */}
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-neutral-500">Status:</span>
                     <select
+                      aria-label={`Status for ${enquiry.name}`}
                       value={enquiry.status}
                       disabled={updatingId === enquiry.id}
-                      onChange={(e) => handleStatusChange(enquiry.id, e.target.value as EnquiryStatus)}
+                      onChange={(e) =>
+                        handleStatusChange(enquiry.id, e.target.value as EnquiryStatus)
+                      }
                       className="rounded-lg border border-white/10 bg-[#161616] px-2.5 py-1.5 text-xs font-medium text-white focus:outline-none focus:border-white/30"
                     >
-                      <option value="new">New</option>
-                      <option value="read">Read</option>
-                      <option value="in_progress">In Progress</option>
-                      <option value="converted">Converted</option>
-                      <option value="archived">Archived</option>
+                      {ENQUIRY_STATUS_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
                     </select>
                   </div>
 
-                  {/* Contact Links */}
+                  {/* Contact & Details Links */}
                   <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => openDetails(enquiry)}
+                      className="flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/10 transition-colors"
+                      title="View full inquiry details"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      <span>Details</span>
+                    </button>
+
                     <a
                       href={getWhatsAppLink(enquiry)}
                       target="_blank"
@@ -331,6 +517,145 @@ export default function AdminEnquiriesPage() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Inquiry Detail Modal */}
+      {selectedEnquiry && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="max-w-2xl w-full max-h-[90vh] overflow-y-auto rounded-2xl border border-white/15 bg-[#0e0f14] p-6 sm:p-8 shadow-2xl space-y-6">
+            <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
+              <div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h2 className="text-xl font-bold text-white">{selectedEnquiry.name}</h2>
+                  {getStatusBadge(selectedEnquiry.status)}
+                </div>
+                <p className="text-xs font-mono text-neutral-400 mt-1">
+                  ID: {selectedEnquiry.id}
+                </p>
+              </div>
+              <button
+                onClick={() => setSelectedEnquiry(null)}
+                className="rounded-lg p-1.5 text-neutral-400 hover:bg-white/10 hover:text-white"
+                aria-label="Close inquiry details"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div className="p-3.5 rounded-xl bg-black/40 border border-white/8 space-y-1">
+                <span className="text-neutral-500 font-mono uppercase block">Company / Brand</span>
+                <span className="text-sm text-white font-medium">
+                  {selectedEnquiry.company || "Not provided"}
+                </span>
+              </div>
+              <div className="p-3.5 rounded-xl bg-black/40 border border-white/8 space-y-1">
+                <span className="text-neutral-500 font-mono uppercase block">Service &amp; Budget</span>
+                <span className="text-sm text-white font-medium">
+                  {selectedEnquiry.service} • {selectedEnquiry.budget}
+                </span>
+              </div>
+              <div className="p-3.5 rounded-xl bg-black/40 border border-white/8 space-y-1">
+                <span className="text-neutral-500 font-mono uppercase block">Email</span>
+                <a
+                  href={`mailto:${selectedEnquiry.email}`}
+                  className="text-sm text-blue-400 hover:underline break-all"
+                >
+                  {selectedEnquiry.email}
+                </a>
+              </div>
+              <div className="p-3.5 rounded-xl bg-black/40 border border-white/8 space-y-1">
+                <span className="text-neutral-500 font-mono uppercase block">Phone / WhatsApp</span>
+                <a
+                  href={`tel:${selectedEnquiry.phone}`}
+                  className="text-sm text-white hover:underline"
+                >
+                  {selectedEnquiry.phone}
+                </a>
+              </div>
+              <div className="p-3.5 rounded-xl bg-black/40 border border-white/8 space-y-1">
+                <span className="text-neutral-500 font-mono uppercase block">Submitted At</span>
+                <span className="text-sm text-neutral-300">
+                  {formatDateTime(selectedEnquiry.createdAt)}
+                </span>
+              </div>
+              <div className="p-3.5 rounded-xl bg-black/40 border border-white/8 space-y-1">
+                <span className="text-neutral-500 font-mono uppercase block">Last Updated</span>
+                <span className="text-sm text-neutral-300">
+                  {formatDateTime(selectedEnquiry.updatedAt || selectedEnquiry.createdAt)}
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <span className="text-xs font-mono text-neutral-400 uppercase block">
+                Full Project Description
+              </span>
+              <div className="rounded-xl border border-white/10 bg-black/50 p-4 text-sm text-neutral-200 leading-relaxed whitespace-pre-wrap">
+                {selectedEnquiry.description}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-mono text-neutral-400 uppercase">
+                  Status &amp; Internal Notes
+                </span>
+                <select
+                  aria-label="Update inquiry status"
+                  value={selectedEnquiry.status}
+                  disabled={updatingId === selectedEnquiry.id}
+                  onChange={(e) =>
+                    handleStatusChange(selectedEnquiry.id, e.target.value as EnquiryStatus)
+                  }
+                  className="rounded-lg border border-white/10 bg-[#161616] px-3 py-1.5 text-xs font-medium text-white focus:outline-none focus:border-white/30"
+                >
+                  {ENQUIRY_STATUS_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <textarea
+                rows={3}
+                value={notesDraft}
+                onChange={(e) => setNotesDraft(e.target.value)}
+                placeholder="Add follow-up notes, call summary, or proposal link..."
+                className="w-full rounded-xl border border-white/10 bg-[#14151c] p-3 text-sm text-white placeholder-neutral-500 focus:border-white/30 focus:outline-none resize-none"
+              />
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                <div className="flex items-center gap-2">
+                  <a
+                    href={getWhatsAppLink(selectedEnquiry)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs font-semibold text-emerald-400 hover:bg-emerald-500/20"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" />
+                    WhatsApp
+                  </a>
+                  <a
+                    href={`mailto:${selectedEnquiry.email}?subject=NEXORA STUDIO - Project Enquiry: ${selectedEnquiry.service}`}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold text-white hover:bg-white/10"
+                  >
+                    <Mail className="h-3.5 w-3.5" />
+                    Reply Email
+                  </a>
+                </div>
+
+                <button
+                  onClick={handleSaveNotes}
+                  disabled={savingNotes}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-bold text-black hover:bg-neutral-200 disabled:opacity-50"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  {savingNotes ? "Saving..." : "Save Notes"}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
