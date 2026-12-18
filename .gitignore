@@ -32,6 +32,15 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
+
+# raw source media & archived external project folders (live assets reside in public/)
+/WEBSITE PROJECTS/
+/PRE WEDDING SHOOTS/
+/RANDOM CLICKS/
+/SHOOTS/
+/VIDEO PROJECTS/
+/ChatGPT Image*.png
 
 # vercel
 .vercel

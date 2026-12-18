@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 750" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0a0f1d"/>
+      <stop offset="100%" stop-color="#030712"/>
+    </linearGradient>
+    <linearGradient id="cyanGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#06b6d4"/>
+      <stop offset="100%" stop-color="#3b82f6"/>
+    </linearGradient>
+    <linearGradient id="accentGlow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#030712" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1200" height="750" fill="url(#bgGrad)"/>
+  
+  <!-- Subtle Grid Lines -->
+  <g stroke="#1e293b" stroke-width="1" opacity="0.4">
+    <line x1="80" y1="0" x2="80" y2="750"/>
+    <line x1="280" y1="0" x2="280" y2="750"/>
+    <line x1="880" y1="0" x2="880" y2="750"/>
+    <line x1="0" y1="90" x2="1200" y2="90"/>
+    <line x1="0" y1="230" x2="1200" y2="230"/>
+    <line x1="0" y1="650" x2="1200" y2="650"/>
+  </g>
+
+  <!-- Header Nav -->
+  <rect x="40" y="24" width="1120" height="60" rx="12" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+  <circle cx="75" cy="54" r="8" fill="#38bdf8"/>
+  <text x="96" y="60" fill="#f8fafc" font-family="system-ui, sans-serif" font-weight="800" font-size="20" letter-spacing="1">NAGPUR CIVIC AI</text>
+  <rect x="290" y="42" width="110" height="24" rx="12" fill="#0369a1" fill-opacity="0.3" stroke="#0ea5e9" stroke-width="1"/>
+  <text x="345" y="58" fill="#38bdf8" font-family="monospace" font-size="11" text-anchor="middle" font-weight="700">ZONE: NMC LIVE</text>
+
+  <rect x="1000" y="40" width="130" height="28" rx="6" fill="#0284c7"/>
+  <text x="1065" y="58" fill="#ffffff" font-family="monospace" font-size="12" text-anchor="middle" font-weight="700">AUTHORITY HUD</text>
+
+  <!-- KPI Cards -->
+  <!-- Card 1 -->
+  <rect x="40" y="104" width="260" height="110" rx="14" fill="#0b132b" stroke="#1e293b" stroke-width="1.5"/>
+  <text x="64" y="136" fill="#94a3b8" font-family="monospace" font-size="12" letter-spacing="1">ACTIVE REPORTS</text>
+  <text x="64" y="180" fill="#f8fafc" font-family="system-ui, sans-serif" font-weight="900" font-size="36">214</text>
+  <rect x="210" y="125" width="70" height="22" rx="11" fill="#10b981" fill-opacity="0.15" stroke="#10b981" stroke-width="1"/>
+  <text x="245" y="140" fill="#34d399" font-family="monospace" font-size="11" text-anchor="middle" font-weight="700">+12% SLA</text>
+
+  <!-- Card 2 -->
+  <rect x="325" y="104" width="260" height="110" rx="14" fill="#0b132b" stroke="#1e293b" stroke-width="1.5"/>
+  <text x="349" y="136" fill="#94a3b8" font-family="monospace" font-size="12" letter-spacing="1">AI TRUST SCORE</text>
+  <text x="349" y="180" fill="#38bdf8" font-family="system-ui, sans-serif" font-weight="900" font-size="36">94.8%</text>
+  <text x="510" y="140" fill="#38bdf8" font-family="monospace" font-size="11">VERIFIED</text>
+
+  <!-- Card 3 -->
+  <rect x="610" y="104" width="260" height="110" rx="14" fill="#0b132b" stroke="#1e293b" stroke-width="1.5"/>
+  <text x="634" y="136" fill="#94a3b8" font-family="monospace" font-size="12" letter-spacing="1">RESOLVED (7D)</text>
+  <text x="634" y="180" fill="#34d399" font-family="system-ui, sans-serif" font-weight="900" font-size="36">182</text>
+
+  <!-- Card 4 -->
+  <rect x="895" y="104" width="265" height="110" rx="14" fill="#0b132b" stroke="#1e293b" stroke-width="1.5"/>
+  <text x="919" y="136" fill="#94a3b8" font-family="monospace" font-size="12" letter-spacing="1">AVG SLA SPEED</text>
+  <text x="919" y="180" fill="#f59e0b" font-family="system-ui, sans-serif" font-weight="900" font-size="36">4.2h</text>
+
+  <!-- Main Map & GIS HUD Visualization Area -->
+  <rect x="40" y="234" width="750" height="470" rx="16" fill="#070c18" stroke="#1e293b" stroke-width="1.5"/>
+  
+  <!-- Map Grid and Roads -->
+  <path d="M 60 480 Q 240 380 440 430 T 770 320" fill="none" stroke="#1e3a8a" stroke-width="4" opacity="0.6"/>
+  <path d="M 120 280 Q 380 340 500 560 T 740 640" fill="none" stroke="#0284c7" stroke-width="3" opacity="0.5"/>
+  <path d="M 440 240 L 440 680" fill="none" stroke="#1e293b" stroke-width="2" stroke-dasharray="6,6"/>
+  <path d="M 60 520 L 770 520" fill="none" stroke="#1e293b" stroke-width="2" stroke-dasharray="6,6"/>
+
+  <!-- Hotspot Heatmap circles -->
+  <circle cx="340" cy="420" r="85" fill="#f43f5e" fill-opacity="0.18"/>
+  <circle cx="340" cy="420" r="45" fill="#f43f5e" fill-opacity="0.35"/>
+  <circle cx="340" cy="420" r="10" fill="#fb7185"/>
+
+  <circle cx="560" cy="380" r="65" fill="#f59e0b" fill-opacity="0.15"/>
+  <circle cx="560" cy="380" r="30" fill="#f59e0b" fill-opacity="0.35"/>
+  <circle cx="560" cy="380" r="8" fill="#fbbf24"/>
+
+  <circle cx="210" cy="560" r="60" fill="#10b981" fill-opacity="0.2"/>
+  <circle cx="210" cy="560" r="8" fill="#34d399"/>
+
+  <!-- Map Telemetry Labels -->
+  <rect x="64" y="258" width="190" height="34" rx="8" fill="#0f172a" fill-opacity="0.8" stroke="#334155" stroke-width="1"/>
+  <text x="78" y="280" fill="#f8fafc" font-family="monospace" font-size="12" font-weight="700">🗺️ NAGPUR ZONAL MAP</text>
+
+  <rect x="264" y="258" width="160" height="34" rx="8" fill="#0f172a" fill-opacity="0.8" stroke="#334155" stroke-width="1"/>
+  <text x="278" y="280" fill="#38bdf8" font-family="monospace" font-size="12">LAT 21.1458° N</text>
+
+  <!-- Live Priority Incident Feed Panel (Right side) -->
+  <rect x="815" y="234" width="345" height="470" rx="16" fill="#0b132b" stroke="#1e293b" stroke-width="1.5"/>
+  <text x="840" y="272" fill="#f8fafc" font-family="system-ui, sans-serif" font-weight="800" font-size="16" letter-spacing="0.5">DISPATCH QUEUE</text>
+  <text x="840" y="294" fill="#64748b" font-family="monospace" font-size="11">ALGORITHMIC PRIORITY SORT</text>
+
+  <!-- Feed Item 1 -->
+  <rect x="835" y="315" width="305" height="76" rx="10" fill="#0f172a" stroke="#f43f5e" stroke-width="1"/>
+  <circle cx="855" cy="340" r="5" fill="#f43f5e"/>
+  <text x="870" y="344" fill="#ffffff" font-family="system-ui, sans-serif" font-weight="700" font-size="13">Wardha Rd Pothole #409</text>
+  <text x="870" y="366" fill="#94a3b8" font-family="monospace" font-size="11">AI Confidence: 98% • Severity High</text>
+
+  <!-- Feed Item 2 -->
+  <rect x="835" y="405" width="305" height="76" rx="10" fill="#0f172a" stroke="#f59e0b" stroke-width="1"/>
+  <circle cx="855" cy="430" r="5" fill="#f59e0b"/>
+  <text x="870" y="434" fill="#ffffff" font-family="system-ui, sans-serif" font-weight="700" font-size="13">Sitabuldi Drainage Block</text>
+  <text x="870" y="456" fill="#94a3b8" font-family="monospace" font-size="11">Crew En Route • SLA: 2h left</text>
+
+  <!-- Feed Item 3 -->
+  <rect x="835" y="495" width="305" height="76" rx="10" fill="#0f172a" stroke="#10b981" stroke-width="1"/>
+  <circle cx="855" cy="520" r="5" fill="#10b981"/>
+  <text x="870" y="524" fill="#ffffff" font-family="system-ui, sans-serif" font-weight="700" font-size="13">Civil Lines Sanitation Work</text>
+  <text x="870" y="546" fill="#94a3b8" font-family="monospace" font-size="11">Resolved • Photo Verified</text>
+
+  <!-- Feed Item 4 -->
+  <rect x="835" y="585" width="305" height="76" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+  <circle cx="855" cy="610" r="5" fill="#38bdf8"/>
+  <text x="870" y="614" fill="#ffffff" font-family="system-ui, sans-serif" font-weight="700" font-size="13">47 Duplicate Reports Merged</text>
+  <text x="870" y="636" fill="#94a3b8" font-family="monospace" font-size="11">Spatial Clustering Engine</text>
+</svg>
